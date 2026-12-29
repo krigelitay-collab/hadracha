@@ -115,6 +115,8 @@ const py = $('#pyr'); let d = null; py.addEventListener('pointerdown', e => { if
 py.addEventListener('pointermove', e => { if (!d || (!d.m && Math.abs(e.clientX - d.x) < 6)) return; d.m = 1; const n = performance.now(), dx = e.clientX - d.l; P.g.yaw -= dx * .0088; d.v = d.v * .6 + dx / Math.max(.008, (n - d.t) / 1000) * .4; d.l = e.clientX; d.t = n; });
 const up = e => { if (!d) return; const q = d; d = null; P.hold = false; if (q.m){ P.vy = performance.now() - q.t < 70 ? Math.max(-6, Math.min(6, -q.v * .0088)) : 0; return; } if (e.type !== 'pointerup') return; const r = py.getBoundingClientRect(), i = P.hit(e.clientX - r.left, e.clientY - r.top); if (i != null) say(i); }; py.addEventListener('pointerup', up); py.addEventListener('pointercancel', up);
 
+/* an iPhone home screen app has its own storage, so it must open with the full link: without a manifest Safari saves the address as it is */
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !window.chrome)){ const m = $('link[rel=manifest]'); if (m) m.remove(); }
 (async () => {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   const h = location.hash.slice(1); key = KEY.test(h) ? h : get('key', ''); if (!KEY.test(key)) return paste(); if (get('key', '') !== key){ if (get('key', '')){ ['me', 'data', 'pend', 'seen'].forEach(k => localStorage.removeItem('nh.' + k)); me = null; pend = {}; seen = {}; } put('key', key); } if (h !== key) history.replaceState(null, '', '#' + key); /* kept in the address so that "add to home screen" keeps it too */
