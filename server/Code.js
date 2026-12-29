@@ -91,7 +91,7 @@ function uploadXp(code, rows) {
   if (!user.team) throw new Error('רק מפק״צ יכול להעלות קובץ צוערים.');
   if (!Array.isArray(rows) || !rows.length || rows.length > 400) throw new Error('הקובץ ריק או גדול מדי.');
   const width = Math.min(40, Math.max.apply(null, rows.map(r => Array.isArray(r) ? r.length : 0)));
-  const v = rows.map(r => Array.from({ length: width }, (_, i) => String((Array.isArray(r) ? r[i] : '') == null ? '' : r[i]).slice(0, 300).trim()));
+  const v = rows.map(r => Array.from({ length: width }, (_, i) => String((Array.isArray(r) ? r[i] : '') == null ? '' : r[i]).slice(0, 300).trim().replace(/^[=+]/, ' $&'))); // the space keeps a formula from running in the sheet
   const g = width ? xpParse_(v) : { fields: [], cadets: [] };
   if (!g.cadets.length) throw new Error('לא מצאתי צוערים והתנסויות בקובץ. צריך את קובץ התקפ״צ: בשורה הראשונה "שם הצוער" ותחומים, ומתחתיה שורות לכל צוער.');
   if (!Object.keys(xpCadets_(g.cadets, getData(code).tasks)).length) throw new Error('אף שם התנסות בקובץ לא מתאים למשימות. הקובץ הקודם לא הוחלף.');
@@ -103,7 +103,7 @@ function uploadXp(code, rows) {
     sh.clear(); sh.setRightToLeft(true);
     if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
     if (sh.getMaxRows() < v.length) sh.insertRowsAfter(sh.getMaxRows(), v.length - sh.getMaxRows());
-    sh.getRange(1, 1, v.length, width).setNumberFormat('@').setValues(v); // text, so that "=..." stays text
+    sh.getRange(1, 1, v.length, width).setNumberFormat('@').setValues(v);
     sh.getRange(1, 1).setNote(Utilities.formatDate(new Date(), TZ, 'd.M HH:mm'));
     SpreadsheetApp.flush();
   } finally {
