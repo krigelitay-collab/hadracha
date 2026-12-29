@@ -2,6 +2,7 @@ import { Oak, RM } from './oak.js';
 import { Pyr } from './pyr.js';
 import * as X from './data.js';
 import { rows } from './xlsx.js';
+import * as M from './motion.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], B = document.body, H = document.documentElement;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,29 +28,29 @@ function next(){ const x = $('#list>.task:not(.done)'); if (!x) return; x.scroll
 function toast(t, undo){ const o = $('#toast'); o.textContent = t; if (undo){ const b = el('<button>ביטול</button>'); b.onclick = () => { o.classList.remove('on'); undo(); }; o.append(b); } o.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => o.classList.remove('on'), 3800); }
 
 /* ---------- my team ---------- */
-function row(x){ const b = el(`<button class="task ${x.s}" role="checkbox" aria-checked="${x.s === 'done'}" data-id="${esc(x.id)}"><i></i><span>${esc(x.t)}<em>${x.cat ? `<b data-c="${esc(x.cat)}">${esc(x.cat)}</b>` : ''}${x.who.length ? `<u>${x.who.map(esc).join(', ')}</u>` : ''}</em></span><small>${esc(x.when)}</small></button>`); b.onclick = () => mark(x.id, b); return b; }
+function row(x){ const b = el(`<button class="task ${x.s}" role="checkbox" aria-checked="${x.s === 'done'}" data-id="${esc(x.id)}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></i><span>${esc(x.t)}<em>${x.cat ? `<b data-c="${esc(x.cat)}">${esc(x.cat)}</b>` : ''}${x.who.length ? `<u>${x.who.map(esc).join(', ')}</u>` : ''}</em></span><small>${esc(x.when)}</small></button>`); b.onclick = () => mark(x.id, b); return b; }
 function sheet(){
   const s = $('#list'), l = list(), op = l.filter(x => x.s !== 'done').sort((a, b) => (b.s === 'late') - (a.s === 'late') || a.to - b.to), dn = l.filter(x => x.s === 'done'); s.textContent = '';
   if (week === X.current(D)){ const o = X.older(D, team(), week), n = o.reduce((a, x) => a + x.n, 0); if (n){ const b = el(`<button class="old">${n === 1 ? 'משימה אחת פתוחה' : n + ' משימות פתוחות'} משבועות קודמים</button>`); b.onclick = () => go(o[o.length - 1].w - week); s.append(b); } }
   if (!l.length) s.append(el('<p class="all">אין משימות בשבוע הזה.</p>')); else if (!op.length) s.append(el('<p class="all">כל המשימות של השבוע בוצעו.</p>'));
-  op.forEach(x => s.append(row(x))); if (dn.length){ const d = el(`<details ${doneOpen ? 'open' : ''}><summary>בוצעו (${dn.length})</summary></details>`); d.ontoggle = () => doneOpen = d.open; dn.forEach(x => d.append(row(x))); s.append(d); }
-  if (sends()){ const b = el(`<button class="xp">${D.xp ? `${D.xp.cadets} צוערים${D.xp.upd ? ', עודכן ' + esc(D.xp.upd) : ''}<b>החלפת קובץ</b>` : 'שמות הצוערים ליד המשימות<b>העלאת אקסל</b>'}</button>`); b.disabled = up.on; if (up.on) b.textContent = 'מעלה את הקובץ…'; b.onclick = () => $('#file').click(); s.append(b); }
+  op.forEach(x => s.append(row(x))); if (dn.length){ const d = el(`<div class="t-acc" data-open="${doneOpen}"><button class="t-acc-head" aria-expanded="${doneOpen}">בוצעו (${dn.length})<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5 8 10.5 13 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="t-acc-panel"><div class="t-acc-inner"></div></div></div>`), h = d.firstChild; h.onclick = () => { doneOpen = !doneOpen; d.dataset.open = doneOpen; h.setAttribute('aria-expanded', doneOpen); }; dn.forEach(x => d.querySelector('.t-acc-inner').append(row(x))); s.append(d); }
+  if (sends()){ const b = el(`<button class="xp">${D.xp ? `${D.xp.cadets} צוערים${D.xp.upd ? ', עודכן ' + esc(D.xp.upd) : ''}<b>החלפת קובץ</b>` : 'שמות הצוערים ליד המשימות<b>העלאת אקסל</b>'}</button>`); b.disabled = up.on; if (up.on) b.innerHTML = M.shimmer('מעלה את הקובץ…'); b.onclick = () => $('#file').click(); s.append(b); }
   if (!sends()) s.append(el('<p class="only">הסימונים נשמרים בטלפון הזה בלבד.</p>'));
 }
 function standing(r, i){ return r.future ? 'השבוע עוד לא התחיל' : r.none ? 'עוד אין סימונים השבוע' : co(r.sc[i].c) + ' במקום ' + X.place(r.sc, i) + (X.tie(r.sc, i) ? ', בתיקו' : ''); }
 function hud(){
   if (!D) return; const l = list(), n = l.filter(x => x.s !== 'done'), late = n.filter(x => x.s === 'late').length, r = X.race(D, week), i = mine(), W = D.weeks;
-  $('#num').textContent = n.length || ''; $('#lab').textContent = !l.length ? 'אין משימות' : n.length ? (n.length === 1 ? 'משימה נשארה' : 'משימות נשארו') : 'סיימתם את השבוע'; $('#late').textContent = late ? (late === 1 ? 'אחת באיחור' : late + ' באיחור') : '';
-  $$('.wk b').forEach(b => b.textContent = 'שבוע ' + week); $$('.pv').forEach(b => b.disabled = week <= W[0].num); $$('.nx').forEach(b => b.disabled = week >= W[W.length - 1].num);
-  $('#go b').textContent = mode === 'team' ? 'לתחרות הגדודית' : 'חזרה לצוות שלי'; $('#go small').textContent = mode === 'team' && i >= 0 ? standing(r, i) : '';
-  const top = r.sc.filter((_, j) => X.place(r.sc, j) === 1); $('#lead').textContent = r.future ? 'השבוע עוד לא התחיל' : r.none ? 'עוד אין סימונים השבוע' : top.length > 1 ? 'תיקו בראש: ' + top.map(s => s.c + '׳').join(', ') : co(top[0].c) + ' מובילה';
+  const jump = !$('#num').textContent !== !n.length; M.digits($('#num'), n.length || ''); M.swap($('#lab'), !l.length ? 'אין משימות' : n.length ? (n.length === 1 ? 'משימה נשארה' : 'משימות נשארו') : 'סיימתם את השבוע', jump); M.swap($('#late'), late ? (late === 1 ? 'אחת באיחור' : late + ' באיחור') : '');
+  $$('.wk b').forEach(b => M.swap(b, 'שבוע ' + week)); $$('.pv').forEach(b => b.disabled = week <= W[0].num); $$('.nx').forEach(b => b.disabled = week >= W[W.length - 1].num);
+  M.swap($('#go b'), mode === 'team' ? 'לתחרות הגדודית' : 'חזרה לצוות שלי'); M.swap($('#go small'), mode === 'team' && i >= 0 ? standing(r, i) : '', mode === 'bn');
+  const top = r.sc.filter((_, j) => X.place(r.sc, j) === 1); M.swap($('#lead'), r.future ? 'השבוע עוד לא התחיל' : r.none ? 'עוד אין סימונים השבוע' : top.length > 1 ? 'תיקו בראש: ' + top.map(s => s.c + '׳').join(', ') : co(top[0].c) + ' מובילה');
 }
 function mark(id, b, quiet){
-  const t = D.tasks.find(x => x.id === id), T = team(), v = !t.done[T], h = b && b.getBoundingClientRect(), i = mine(), r0 = X.race(D, week), p0 = X.place(r0.sc, i), t0 = X.tie(r0.sc, i);
+  const t = D.tasks.find(x => x.id === id), T = team(), v = !t.done[T], i = mine(), r0 = X.race(D, week), p0 = X.place(r0.sc, i), t0 = X.tie(r0.sc, i);
   t.done[T] = v; pend[id] = { v, at: Date.now() }; put('pend', pend); const n = left().length;
   if (v){ const c = b && b.querySelector('i').getBoundingClientRect(); Oak.send(id, c ? [c.left + 14, c.top + 14] : null, !n); } Oak.mount($('#tree'), 'solo', cfg()); if (!v) Oak.fall(id); hud();
   const redo = () => { timer = 0; const y = scrollY; hud(); sheet(); Oak.mount($('#tree'), 'solo', cfg()); scrollTo(0, y); }; clearTimeout(timer);
-  if (v && b && !RM.matches){ b.className = 'task done go'; b.style.height = h.height + 'px'; b.disabled = true; setTimeout(() => b.classList.add('out'), 420); timer = setTimeout(redo, 760); } else redo();
+  if (v && b && !RM.matches){ b.className = 'task done'; b.disabled = true; setTimeout(() => b.isConnected && M.fold(b), 420); timer = setTimeout(redo, 420 + M.FOLD()); } else redo();
   if (!quiet && v){ const r = X.race(D, week), p = X.place(r.sc, i), k = X.tie(r.sc, i), up = p < p0 || (p === p0 && t0 && !k && !r0.none); toast(up ? co(me.company) + (k ? ' בתיקו במקום ' + p : p === 1 ? ' עלתה למקום הראשון' : ' עלתה למקום ' + p) : n ? 'בוצע' : 'כל המשימות בוצעו', () => { if (t.done[T]) mark(id, null, true); }); }
   flush();
 }
@@ -75,8 +76,8 @@ function tags(){ const t = $('#tags'), r = X.race(D, week); t.textContent = ''; 
 function lay(){ if (mode !== 'bn' || !P) return; $('#tags').classList.toggle('off', P.t < 1.4); const w = $('#pyr').clientWidth, b = $$('.tg'); let y = -99; if (b.length !== P.tiers.length) return; (P.sw.length ? b.map((_, i) => i) : P.order).forEach(i => { const p = P.edge(i); if (!P.sw.length) p[1] = y = Math.max(p[1], y + 30); const x = wide() ? Math.min(w - b[i].offsetWidth - 20, w / 2 + P.s.z * 5.6) : w - b[i].offsetWidth - 8; b[i].style.transform = `translate(${x.toFixed(1)}px,${(p[1] - 22).toFixed(1)}px)`; b[i].firstChild.style.width = Math.max(0, x - p[0] - 6).toFixed(1) + 'px'; }); }
 function say(i){
   const r = X.race(D, week), sc = r.sc, s = sc[i], h = $('#say'), pl = X.place(sc, i), o = ord(sc), up = o[o.indexOf(i) - 1]; $$('.tg').forEach((b, j) => b.classList.toggle('sel', j === i)); say.i = i;
-  if (r.future || r.none){ h.innerHTML = `<b>${r.future ? 'השבוע עוד לא התחיל' : 'המרוץ עוד פתוח'}</b><span>${r.future ? 'התחרות מתחילה מאפס בכל שבוע' : 'הפלוגה הראשונה שתסמן משימה תוביל'}</span>`; return; }
-  const g = up == null ? 0 : X.gap(sc, i, up); h.innerHTML = `<b>${esc(co(s.c))} ${pl === 1 ? (X.tie(sc, i) ? 'במקום הראשון, בתיקו' : 'מובילה') : 'במקום ' + pl + (X.tie(sc, i) ? ', בתיקו' : '')}</b><span>${s.d} מתוך ${s.t}${up == null ? '' : ' · ' + (g == null ? (s.t - s.d ? 'נשארו ' + (s.t - s.d) : 'הכול בוצע') : (g === 1 ? 'עוד משימה אחת' : 'עוד ' + g + ' משימות') + ' לעקיפת ' + esc(co(sc[up].c)))}</span>`;
+  if (r.future || r.none){ M.swap(h, { html: `<b>${r.future ? 'השבוע עוד לא התחיל' : 'המרוץ עוד פתוח'}</b><span>${r.future ? 'התחרות מתחילה מאפס בכל שבוע' : 'הפלוגה הראשונה שתסמן משימה תוביל'}</span>` }); return; }
+  const g = up == null ? 0 : X.gap(sc, i, up); M.swap(h, { html: `<b>${esc(co(s.c))} ${pl === 1 ? (X.tie(sc, i) ? 'במקום הראשון, בתיקו' : 'מובילה') : 'במקום ' + pl + (X.tie(sc, i) ? ', בתיקו' : '')}</b><span>${s.d} מתוך ${s.t}${up == null ? '' : ' · ' + (g == null ? (s.t - s.d ? 'נשארו ' + (s.t - s.d) : 'הכול בוצע') : (g === 1 ? 'עוד משימה אחת' : 'עוד ' + g + ' משימות') + ' לעקיפת ' + esc(co(sc[up].c)))}</span>` });
 }
 const box = () => { const w = $('#pyr').clientWidth, h = VH(); return wide() ? { x: w * .1, y: 110, w: w * .72, h: h - 300 } : { x: 2, y: 104, w: w - 70, h: h - 290 }; };
 function climb(o){ const r = X.race(D, week), to = ord(r.sc); if (P) P.set(to, r.sc.map(X.pct), o || {}); seen[week] = to; put('seen', seen); hud(); tags(); say(say.i != null && o && o.keep ? say.i : Math.max(0, mine())); if (P){ P.n = 2; lay(); } }
@@ -86,10 +87,10 @@ function bn(){
   if (!P) return climb(); P.size($('#pyr').clientWidth, VH()); P.on = true; P.s.yaw = P.g.yaw = -.36; P.vy = 0; P.fit(box(), true);
   const r = X.race(D, week), was = seen[week]; if (was && was.length === r.sc.length) P.set(was, r.sc.map(X.pct), { jump: 1 }); else P.order = null; if (!bn.seen){ bn.seen = 1; P.stack(); } climb({ wait: .35 });
 }
-function mineView(){ mode = 'team'; B.dataset.mode = 'team'; if (P) P.on = false; scrollTo(0, 0); draw(); }
+function mineView(){ mode = 'team'; B.dataset.mode = 'team'; if (P) P.on = false; scrollTo(0, 0); draw(); M.panel($('main'), true); }
 function draw(){ H.style.setProperty('--stage', stageH() + 'px'); hud(); sheet(); Oak.floor(stageH()); Oak.mount($('#tree'), 'solo', cfg()); }
 function redraw(){ if (!D || B.classList.contains('intro')) return; if (mode === 'bn') return climb({ keep: 1 }); if (timer) return; const y = scrollY; hud(); sheet(); Oak.mount($('#tree'), 'solo', cfg()); scrollTo(0, y); }
-function go(d){ const W = D.weeks; week = Math.max(W[0].num, Math.min(W[W.length - 1].num, week + d)); doneOpen = false; clearTimeout(timer); timer = 0; if (mode === 'team'){ scrollTo(0, 0); draw(); } else climb({}); }
+function go(d){ const W = D.weeks; week = Math.max(W[0].num, Math.min(W[W.length - 1].num, week + d)); doneOpen = false; clearTimeout(timer); timer = 0; if (mode === 'team'){ scrollTo(0, 0); M.page($('#list'), d > 0 ? -1 : 1, draw); } else climb({}); }
 
 /* ---------- loading and entering ---------- */
 async function load(){
@@ -109,11 +110,11 @@ function leave(){ ['me', 'data', 'pend', 'seen'].forEach(k => localStorage.remov
 function ask(t, p, btns){ const o = $('#login'); B.className = 'in'; o.hidden = false; o.innerHTML = `<h1>${esc(t)}</h1><p>${esc(p)}</p>`; (btns || []).forEach(([l, f]) => { const b = el(`<button class="pick main">${esc(l)}</button>`); b.onclick = f; o.append(b); }); return o; }
 function enter(p){ me = { k: p.k, name: p.name, team: p.team ? String(p.team) : '', company: p.company || '' }; put('me', me); D = null; put('data', null); const c = get('carry', null); if (c && c.team === me.team){ for (const id in c.pend) if (!c.pend[id].sent) pend[id] = c.pend[id]; put('pend', pend); put('carry', null); } /* marks made on this phone before the link changed */ const r = load(); r.catch(() => {}); open(r); }
 async function login(back){
-  const o = ask('מי נכנס?', 'בוחרים פעם אחת, והטלפון זוכר.', back ? [['חזרה', () => { o.hidden = true; }]] : []), w = el('<p class="load">טוען רשימה…</p>'); o.append(w);
+  const o = ask('מי נכנס?', 'בוחרים פעם אחת, והטלפון זוכר.', back ? [['חזרה', () => shut()]] : []), w = el(`<p class="load">${M.shimmer('טוען רשימה…')}</p>`), shut = () => M.panel(o, false, () => { o.hidden = true; }); o.append(w); if (back) M.panel(o, true);
   let L; try { L = await call('listPeople'); } catch (e) { return ask('לא הצלחתי לטעון', e.server ? e.message : 'בדקו שיש קליטה ונסו שוב.', [['לנסות שוב', () => login(back)]]); }
-  w.remove(); const G = {}; L.forEach(p => (G[p.team ? p.company : ' '] ||= []).push(p)); Object.keys(G).sort((a, b) => (a === ' ') - (b === ' ') || a.localeCompare(b)).forEach(c => { o.append(el(`<h2>${c === ' ' ? 'מפקדי פלוגות וגדוד' : esc(co(c))}</h2>`)); const g = el('<div class="grid"></div>'); G[c].sort((a, b) => a.team - b.team).forEach(p => { const b = el(`<button class="pick"><b>${esc(p.name)}</b><small>${p.team ? 'צוות ' + esc(p.team) : p.company ? esc(co(p.company)) : 'גדוד'}</small></button>`); b.onclick = () => { if (back && me){ if (p.k === me.k) return o.hidden = true; if (sends() && Object.values(pend).some(q => !q.sent)) return toast('יש סימונים שעוד לא נשלחו. נסו שוב כשיש קליטה.'); put('pend.' + me.k, pend); pend = get('pend.' + p.k, {}); seen = {}; put('pend', pend); put('seen', seen); put('data', null); put('me', { k: p.k, name: p.name, team: p.team ? String(p.team) : '', company: p.company || '' }); return location.reload(); } enter(p); }; g.append(b); }); o.append(g); });
+  w.remove(); const G = {}; L.forEach(p => (G[p.team ? p.company : ' '] ||= []).push(p)); Object.keys(G).sort((a, b) => (a === ' ') - (b === ' ') || a.localeCompare(b)).forEach(c => { o.append(el(`<h2>${c === ' ' ? 'מפקדי פלוגות וגדוד' : esc(co(c))}</h2>`)); const g = el('<div class="grid"></div>'); G[c].sort((a, b) => a.team - b.team).forEach(p => { const b = el(`<button class="pick"><b>${esc(p.name)}</b><small>${p.team ? 'צוות ' + esc(p.team) : p.company ? esc(co(p.company)) : 'גדוד'}</small></button>`); b.onclick = () => { if (back && me){ if (p.k === me.k) return shut(); if (sends() && Object.values(pend).some(q => !q.sent)) return toast('יש סימונים שעוד לא נשלחו. נסו שוב כשיש קליטה.'); put('pend.' + me.k, pend); pend = get('pend.' + p.k, {}); seen = {}; put('pend', pend); put('seen', seen); put('data', null); put('me', { k: p.k, name: p.name, team: p.team ? String(p.team) : '', company: p.company || '' }); return location.reload(); } enter(p); }; g.append(b); }); o.append(g); });
 }
-function paste(bad){ const o = ask('חסר קישור', bad ? 'זה לא קישור של האפליקציה. העתיקו את הקישור המלא שקיבלתם.' : 'הדביקו כאן את הקישור המלא שקיבלתם.'), f = el('<form><input dir="ltr" autocomplete="off" aria-label="קישור האפליקציה"><button class="pick main">כניסה</button></form>'); f.onsubmit = e => { e.preventDefault(); const k = f.firstChild.value.trim().split('#').pop(); if (!KEY.test(k)) return paste(true); location.hash = k; }; o.append(f); }
+function paste(bad){ const o = ask('חסר קישור', bad ? 'זה לא קישור של האפליקציה. העתיקו את הקישור המלא שקיבלתם.' : 'הדביקו כאן את הקישור המלא שקיבלתם.'), f = el('<form><input dir="ltr" autocomplete="off" aria-label="קישור האפליקציה"><button class="pick main">כניסה</button></form>'); f.onsubmit = e => { e.preventDefault(); const k = f.firstChild.value.trim().split('#').pop(); if (!KEY.test(k)) return paste(true); location.hash = k; }; o.append(f); if (bad) f.firstChild.classList.add('t-shake'); }
 
 /* ---------- controls ---------- */
 $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; up(f); };

@@ -1,0 +1,71 @@
+/* Transitions from transitions.dev by Jakub Antalik (https://transitions.dev), adapted to this app and to right-to-left.
+   Used here: 02 number pop-in, 04 text swap, 07 panel reveal, 08 page side-by-side, 12 error shake, 15 shimmer text,
+   21 accordion, 22 toast, 25 checkbox check, 39 button press, 48 list row exit. All tuning is in :root. */
+:root{--smooth:cubic-bezier(.22,1,.36,1);
+--digit-dur:600ms;--digit-exit-dur:155ms;--digit-enter-delay:50ms;--digit-stagger:40ms;--digit-distance:.52em;--digit-blur:max(.067em,.171em - 2.1px);--digit-lift:.125em;--digit-start-scale:.7;--digit-peak:1.03;
+--text-swap-dur:150ms;--text-swap-y:4px;--text-swap-blur:2px;
+--panel-open-dur:400ms;--panel-close-dur:250ms;--panel-y:36px;
+--page-dur:250ms;--page-distance:16px;--page-blur:3px;
+--shake-distance:6px;--shake-overshoot:4px;--shimmer-dur:2000ms;--acc-dur:250ms;
+--toast-open:350ms;--toast-close:250ms;--toast-distance:16px;--toast-blur:2px;--toast-scale:.97;
+--check-box:150ms;--check-draw:350ms;--press-dur:80ms;--press-release:150ms;--press-scale:.97;--press-row:.98;--press-icon:.92;
+--rows-exit:150ms;--rows-collapse:200ms;--rows-distance:4px}
+
+/* 02 the big number: the old digit leaves upward, the new one springs in. The old digit is painted from an attribute, so the text is always the new number */
+#num{direction:ltr;text-align:right}.t-digit-slot{position:relative;display:inline-block}.t-digit-old{position:absolute;inset:0;text-align:center;pointer-events:none;animation:t-digit-out var(--digit-exit-dur) linear both}.t-digit-old:before{content:attr(data-d)}
+.t-digit{display:inline-block}.t-digit-slot .t-digit{animation:t-digit-in var(--digit-dur) linear both var(--digit-enter-delay)}.t-digit-slot+.t-digit-slot :is(.t-digit,.t-digit-old){animation-delay:calc(var(--digit-stagger) + var(--digit-enter-delay))}
+@keyframes t-digit-in{0%{transform:translateY(var(--digit-distance)) scale(var(--digit-start-scale));opacity:0;filter:blur(var(--digit-blur))}
+10%{transform:translateY(calc(var(--digit-distance)*.755 + var(--digit-lift)*.648)) scale(var(--digit-start-scale));opacity:.245;filter:blur(var(--digit-blur))}
+20%{transform:translateY(calc(var(--digit-distance)*.206 + var(--digit-lift)*.792)) scale(calc(1 + (var(--digit-start-scale) - 1)*.792));opacity:.794;filter:blur(calc(var(--digit-blur)*.9))}
+30%{transform:translateY(calc(var(--digit-lift)*.033)) scale(calc(1 + (var(--digit-start-scale) - 1)*.033));opacity:1;filter:blur(calc(var(--digit-blur)*.6))}
+40%{transform:translateY(calc(var(--digit-lift)*-.272)) scale(var(--digit-peak));opacity:1;filter:blur(calc(var(--digit-blur)*.3))}
+50%{transform:translateY(calc(var(--digit-lift)*-.146)) scale(calc(1 + (var(--digit-peak) - 1)*.535));filter:blur(0)}
+65%{transform:translateY(calc(var(--digit-lift)*.05)) scale(calc(1 + (var(--digit-peak) - 1)*-.185))}
+80%{transform:translateY(calc(var(--digit-lift)*.016)) scale(calc(1 + (var(--digit-peak) - 1)*-.057))}100%{transform:none;opacity:1;filter:blur(0)}}
+@keyframes t-digit-out{0%{transform:none;opacity:1;filter:blur(0)}30%{transform:translateY(calc(var(--digit-distance)*-.112)) scale(.966);opacity:1;filter:blur(calc(var(--digit-blur)*.112))}
+50%{transform:translateY(calc(var(--digit-distance)*-.5)) scale(.85);opacity:.833;filter:blur(calc(var(--digit-blur)*.5))}70%{transform:translateY(calc(var(--digit-distance)*-.888)) scale(.734);opacity:.187;filter:blur(calc(var(--digit-blur)*.888))}
+100%{transform:translateY(calc(var(--digit-distance)*-1)) scale(var(--digit-start-scale));opacity:0;filter:blur(var(--digit-blur))}}
+
+/* 04 words that change in place */
+.t-text-swap{display:inline-block;transition:transform var(--text-swap-dur) ease-in-out,filter var(--text-swap-dur) ease-in-out,opacity var(--text-swap-dur) ease-in-out}
+.t-text-swap.is-exit{transform:translateY(calc(var(--text-swap-y)*-1));filter:blur(var(--text-swap-blur));opacity:0}
+.t-text-swap.is-enter-start{transform:translateY(var(--text-swap-y));filter:blur(var(--text-swap-blur));opacity:0;transition:none}
+
+/* 07 a sheet that comes up over the drawing */
+.t-panel.is-closed{transform:translateY(var(--panel-y))!important;opacity:0}.t-panel{transition:transform var(--panel-open-dur) var(--smooth),opacity var(--panel-open-dur) var(--smooth)}.t-panel.is-closing{transition-duration:var(--panel-close-dur);pointer-events:none}.t-panel.is-set{transition:none}
+
+/* 08 week to week. --from: +1 comes from the right, -1 from the left */
+.t-page-in{animation:t-page-in var(--page-dur) var(--smooth)}.t-page-out{position:absolute;pointer-events:none;overflow:hidden;animation:t-page-out var(--page-dur) var(--smooth) both}
+@keyframes t-page-in{from{opacity:0;transform:translateX(calc(var(--page-distance)*var(--from)));filter:blur(var(--page-blur))}}
+@keyframes t-page-out{to{opacity:0;transform:translateX(calc(var(--page-distance)*var(--from)*-1));filter:blur(var(--page-blur))}}
+
+/* 12 a wrong link */
+.t-shake{box-shadow:0 0 0 3px #ff9c74;animation:t-shake 280ms linear}
+@keyframes t-shake{0%{transform:none;animation-timing-function:var(--smooth)}28.57%{transform:translateX(var(--shake-distance));animation-timing-function:var(--smooth)}57.14%{transform:translateX(calc(var(--shake-distance)*-1));animation-timing-function:var(--smooth)}78.57%{transform:translateX(var(--shake-overshoot));animation-timing-function:var(--smooth)}100%{transform:none}}
+
+/* 15 waiting: the light runs in the reading direction, right to left */
+.t-shimmer{position:relative;display:inline-block;color:var(--shimmer-base)}
+.t-shimmer:before{content:attr(data-text);position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 40%,var(--shimmer-light) 50%,transparent 60%) no-repeat 0 0/400% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:t-shimmer var(--shimmer-dur) linear infinite}
+@keyframes t-shimmer{from{background-position:0 0}to{background-position:100% 0}}
+
+/* 21 the finished tasks */
+.t-acc-head{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 8px;font-weight:600;color:var(--mut)}.t-acc-head svg{width:16px;transition:transform var(--acc-dur) var(--smooth)}.t-acc-head path{vector-effect:non-scaling-stroke}.t-acc[data-open=true] .t-acc-head svg{transform:scaleY(-1)}
+.t-acc-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--acc-dur) var(--smooth)}.t-acc[data-open=true] .t-acc-panel{grid-template-rows:1fr}
+.t-acc-inner{min-height:0;overflow:hidden;opacity:0;visibility:hidden;filter:blur(2px);transition:opacity var(--acc-dur) var(--smooth),filter var(--acc-dur) var(--smooth),visibility 0s var(--acc-dur)}.t-acc[data-open=true] .t-acc-inner{opacity:1;visibility:visible;filter:blur(0);transition-delay:0s}
+
+/* 22 the message at the bottom: arrives slower than it leaves */
+#toast{--x:-50%;transform:translate(var(--x),var(--toast-distance)) scale(var(--toast-scale));opacity:0;filter:blur(var(--toast-blur));transition:opacity var(--toast-close) var(--smooth),transform var(--toast-close) var(--smooth),filter var(--toast-close) var(--smooth)}
+#toast.on{transform:translate(var(--x),0);opacity:1;filter:blur(0);transition-duration:var(--toast-open)}
+
+/* 25 the check draws itself */
+.task i{transition:background-color var(--check-box) var(--smooth),box-shadow var(--check-box) var(--smooth)}.task i svg{display:block;width:20px;margin:4px}.task i path{fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset var(--check-draw) var(--smooth)}.task.done i path{stroke-dashoffset:0}
+
+/* 39 every button answers the finger */
+:is(#go,.task,.old,.xp,.pick,.wk button,.sw,.t-acc-head,#toast button){transition:scale var(--press-release) var(--smooth),background-color .2s}
+:is(#go,.old,.xp,.pick,#toast button):active{scale:var(--press-scale);transition-duration:var(--press-dur),.12s}:is(.task,.sw,.t-acc-head):active{scale:var(--press-row);transition-duration:var(--press-dur),.12s}.wk button:active{scale:var(--press-icon);transition-duration:var(--press-dur),.12s}button:disabled{scale:none!important}
+
+/* 48 a finished task fades, then the rows below close the gap */
+.t-row{display:grid;grid-template-rows:1fr}.t-row>div{min-height:0;overflow:hidden;transition:opacity var(--rows-exit) ease-out,transform var(--rows-exit) ease-out}
+.t-row[data-state=closed]{grid-template-rows:0fr;transition:grid-template-rows var(--rows-collapse) var(--smooth) var(--rows-exit)}.t-row[data-state=closed]>div{opacity:0;transform:translateY(calc(var(--rows-distance)*-1))}
+
+@media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}button:active{scale:none!important}.t-digit-old{display:none}}

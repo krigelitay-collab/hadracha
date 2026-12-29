@@ -18,3 +18,5 @@ npm run build
 ```
 
 `npm run build` כותב לתיקייה `docs`, וממנה GitHub Pages מגיש את האפליקציה.
+
+Screen transitions: `src/motion.css` and `src/motion.js`, adapted from [transitions.dev](https://transitions.dev) by Jakub Antalik, free to use inside a product under its own licence.
