@@ -1,0 +1,1 @@
+{"name":"hadracha-app","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test test/data.test.mjs"},"dependencies":{"three":"0.188.0"},"devDependencies":{"esbuild":"0.28.1"}}
