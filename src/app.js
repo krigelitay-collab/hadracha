@@ -1,5 +1,5 @@
 import { Oak, RM } from './oak.js';
-import { Pyr } from './pyr.js';
+import { Pyr, canvas } from './pyr.js';
 import * as X from './data.js';
 import { rows } from './xlsx.js';
 import * as M from './motion.js';
@@ -79,11 +79,19 @@ function say(i){
   if (r.future || r.none){ M.swap(h, { html: `<b>${r.future ? 'השבוע עוד לא התחיל' : 'המרוץ עוד פתוח'}</b><span>${r.future ? 'התחרות מתחילה מאפס בכל שבוע' : 'הפלוגה הראשונה שתסמן משימה תוביל'}</span>` }); return; }
   const g = up == null ? 0 : X.gap(sc, i, up); M.swap(h, { html: `<b>${esc(co(s.c))} ${pl === 1 ? (X.tie(sc, i) ? 'במקום הראשון, בתיקו' : 'מובילה') : 'במקום ' + pl + (X.tie(sc, i) ? ', בתיקו' : '')}</b><span>${s.d} מתוך ${s.t}${up == null ? '' : ' · ' + (g == null ? (s.t - s.d ? 'נשארו ' + (s.t - s.d) : 'הכול בוצע') : (g === 1 ? 'עוד משימה אחת' : 'עוד ' + g + ' משימות') + ' לעקיפת ' + esc(co(sc[up].c)))}</span>` });
 }
-const box = () => { const w = $('#pyr').clientWidth, h = VH(); return wide() ? { x: w * .1, y: 110, w: w * .72, h: h - 300 } : { x: 2, y: 104, w: w - 70, h: h - 290 }; };
+const box = () => { const w = $('#pyr').clientWidth || VW(), h = VH(); return wide() ? { x: w * .1, y: 110, w: w * .72, h: h - 300 } : { x: 2, y: 104, w: w - 70, h: h - 290 }; };
 function climb(o){ const r = X.race(D, week), to = ord(r.sc); if (P) P.set(to, r.sc.map(X.pct), o || {}); seen[week] = to; put('seen', seen); hud(); tags(); say(say.i != null && o && o.keep ? say.i : Math.max(0, mine())); if (P){ P.n = 2; lay(); } }
+const build = cv => { try { P = new Pyr($('#pyr'), CO().map((c, i) => ({ letter: c, color: X.COLORS[c] || '#6b7f5a', me: i === mine(), p: 0 })), cv); P.onFrame = lay; } catch (e) { bn.flat = 1; B.classList.add('flat'); } };
+/* the pyramid is made ready while the team screen rests, one step at a time, so that the first tap on the button opens at once. A finger on the screen puts it off */
+let touch = 0; ['pointerdown', 'pointermove', 'scroll'].forEach(n => addEventListener(n, () => { touch = performance.now(); }, { passive: true, capture: true }));
+const rest = () => new Promise(r => { const t = setInterval(() => { if (bn.seen || bn.flat){ clearInterval(t); r(false); } else if (mode === 'team' && B.className === 'in' && !timer && !document.hidden && performance.now() - touch > 700){ clearInterval(t); r(true); } }, 120); });
+async function warm(){
+  if (warm.on || bn.seen || bn.flat) return; warm.on = 1; touch = performance.now(); if (!await rest()) return; const cv = canvas(); if (!await rest()) return; build(cv); if (!P || !await rest()) return;
+  const r = X.race(D, week); P.size(VW(), VH()); P.set(X.order(r.sc, seen[week]), r.sc.map(X.pct), { jump: 1 }); P.fit(box(), true); if (await rest()) await P.warm().catch(() => {});
+}
 function bn(){
   $('#toast').classList.remove('on'); mode = 'bn'; B.dataset.mode = 'bn'; scrollTo(0, 0);
-  if (!P && !bn.flat) try { P = new Pyr($('#pyr'), CO().map((c, i) => ({ letter: c, color: X.COLORS[c] || '#6b7f5a', me: i === mine(), p: 0 }))); P.onFrame = lay; } catch (e) { bn.flat = 1; B.classList.add('flat'); }
+  if (!P && !bn.flat) build();
   if (!P) return climb(); P.size($('#pyr').clientWidth, VH()); P.on = true; P.s.yaw = P.g.yaw = -.36; P.vy = 0; P.fit(box(), true);
   const r = X.race(D, week), was = seen[week]; if (was && was.length === r.sc.length) P.set(was, r.sc.map(X.pct), { jump: 1 }); else P.order = null; if (!bn.seen){ bn.seen = 1; P.stack(); } climb({ wait: .35 });
 }
@@ -101,7 +109,7 @@ async function refresh(){ if (!me || !D || refresh.on || document.hidden) return
 function name(){ const n = $('#hi .n'); n.textContent = ''; [...me.name].forEach((c, i) => { const s = document.createElement('span'); s.style.setProperty('--i', i); s.textContent = c === ' ' ? '\u00a0' : c; n.append(s); }); n.style.fontSize = Math.min(88, (Math.min(VW(), 700) - 40) / Math.max(4, me.name.length) / .56) + 'px'; const t = team() ? 'צוות ' + team() : me.company ? co(me.company) : 'הגדוד'; $('#hi .t1').textContent = t; $('#who').textContent = t; $$('.sw').forEach(b => b.textContent = me.name + (team() && me.company ? ' · ' + co(me.company) : '')); $('#go').hidden = !team(); }
 function open(ready){
   tm.forEach(clearTimeout); name(); B.dataset.mode = 'team'; mode = 'team'; $('#login').hidden = true; H.style.setProperty('--stage', stageH() + 'px'); if (D){ hud(); if (team()) sheet(); }
-  const land = () => { B.classList.remove('wait'); if (!team()){ B.className = 'in'; return bn(); } B.classList.add('in'); hud(); sheet(); if (RM.matches){ B.className = 'in'; return draw(); } Oak.settle(cfg(), stageH()); tm.push(setTimeout(() => { B.className = 'in'; redraw(); }, 700)); };
+  const land = () => { B.classList.remove('wait'); if (!team()){ B.className = 'in'; return bn(); } B.classList.add('in'); hud(); sheet(); if (RM.matches){ B.className = 'in'; warm(); return draw(); } Oak.settle(cfg(), stageH()); tm.push(setTimeout(() => { B.className = 'in'; redraw(); warm(); }, 700)); };
   const end = () => D ? land() : (B.classList.add('wait'), ready.then(land, fail)); B.className = 'intro'; if (RM.matches){ Oak.floor(stageH()); return end(); }
   Oak.open(D ? cfg() : { ...cfg(), slots: blank }); void B.offsetWidth; B.classList.add('go'); tm.push(setTimeout(end, 2100));
 }

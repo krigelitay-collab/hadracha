@@ -224,6 +224,7 @@ const Oak = (() => {
     const gl = cx.createRadialGradient(sx, sy, 4, sx, sy, W * .62), a = .12 + .34 * clamp(sun, 0, 1);
     gl.addColorStop(0, 'rgba(240,160,80,' + a.toFixed(3) + ')'); gl.addColorStop(1, 'rgba(240,160,80,0)');
     cx.fillStyle = gl; cx.fillRect(0, 0, W, H);
+    if (sy < W * .62){ const f = Math.min(150, sy), k = cx.createLinearGradient(0, 0, 0, f); [0, .06, .22, .5, .78, .94, 1].forEach((o, i) => k.addColorStop(i / 6, 'rgba(0,0,0,' + o + ')')); cx.globalCompositeOperation = 'destination-in'; cx.fillStyle = k; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; } /* the glow fades before the top edge, or it ends in a line under the clock */
     cx.fillStyle = sun > .85 ? '#F2B45E' : '#E9843F'; cx.beginPath(); cx.arc(sx, sy, sr, 0, TAU); cx.fill();
     if (mode === 'solo'){
       hill('#285240', 17, 2.4, 2.2); trees.forEach(t => t.wait > 0 || paintShadow(t.x, t.y, t.size * .3 * t.g)); hill('#3B6B51', 0, 0, 0);
