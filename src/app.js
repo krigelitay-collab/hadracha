@@ -1,6 +1,7 @@
 import { Oak, RM } from './oak.js';
 import { Pyr } from './pyr.js';
 import * as X from './data.js';
+import { rows } from './xlsx.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], B = document.body, H = document.documentElement;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,12 +27,13 @@ function next(){ const x = $('#list>.task:not(.done)'); if (!x) return; x.scroll
 function toast(t, undo){ const o = $('#toast'); o.textContent = t; if (undo){ const b = el('<button>ביטול</button>'); b.onclick = () => { o.classList.remove('on'); undo(); }; o.append(b); } o.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => o.classList.remove('on'), 3800); }
 
 /* ---------- my team ---------- */
-function row(x){ const b = el(`<button class="task ${x.s}" role="checkbox" aria-checked="${x.s === 'done'}" data-id="${esc(x.id)}"><i></i><span>${esc(x.t)}</span><small>${esc(x.when)}</small></button>`); b.onclick = () => mark(x.id, b); return b; }
+function row(x){ const b = el(`<button class="task ${x.s}" role="checkbox" aria-checked="${x.s === 'done'}" data-id="${esc(x.id)}"><i></i><span>${esc(x.t)}<em>${x.cat ? `<b data-c="${esc(x.cat)}">${esc(x.cat)}</b>` : ''}${x.who.length ? `<u>${x.who.map(esc).join(', ')}</u>` : ''}</em></span><small>${esc(x.when)}</small></button>`); b.onclick = () => mark(x.id, b); return b; }
 function sheet(){
   const s = $('#list'), l = list(), op = l.filter(x => x.s !== 'done').sort((a, b) => (b.s === 'late') - (a.s === 'late') || a.to - b.to), dn = l.filter(x => x.s === 'done'); s.textContent = '';
   if (week === X.current(D)){ const o = X.older(D, team(), week), n = o.reduce((a, x) => a + x.n, 0); if (n){ const b = el(`<button class="old">${n === 1 ? 'משימה אחת פתוחה' : n + ' משימות פתוחות'} משבועות קודמים</button>`); b.onclick = () => go(o[o.length - 1].w - week); s.append(b); } }
   if (!l.length) s.append(el('<p class="all">אין משימות בשבוע הזה.</p>')); else if (!op.length) s.append(el('<p class="all">כל המשימות של השבוע בוצעו.</p>'));
   op.forEach(x => s.append(row(x))); if (dn.length){ const d = el(`<details ${doneOpen ? 'open' : ''}><summary>בוצעו (${dn.length})</summary></details>`); d.ontoggle = () => doneOpen = d.open; dn.forEach(x => d.append(row(x))); s.append(d); }
+  if (sends()){ const b = el(`<button class="xp">${D.xp ? `${D.xp.cadets} צוערים${D.xp.upd ? ', עודכן ' + esc(D.xp.upd) : ''}<b>החלפת קובץ</b>` : 'שמות הצוערים ליד המשימות<b>העלאת אקסל</b>'}</button>`); b.disabled = up.on; if (up.on) b.textContent = 'מעלה את הקובץ…'; b.onclick = () => $('#file').click(); s.append(b); }
   if (!sends()) s.append(el('<p class="only">הסימונים נשמרים בטלפון הזה בלבד.</p>'));
 }
 function standing(r, i){ return r.future ? 'השבוע עוד לא התחיל' : r.none ? 'עוד אין סימונים השבוע' : co(r.sc[i].c) + ' במקום ' + X.place(r.sc, i) + (X.tie(r.sc, i) ? ', בתיקו' : ''); }
@@ -61,6 +63,13 @@ async function flush(){
   if (fail){ if (!flush.told){ flush.told = 1; toast('אין קליטה. הסימון יישלח כשהיא תחזור.'); } clearTimeout(flush.t); flush.t = setTimeout(flush, 20000); } else flush.told = 0;
 }
 
+/* the team's cadets file: read here, kept in the shared sheet, and only its names come back */
+async function up(file){
+  if (!file || up.on || !sends()) return; up.on = true; sheet();
+  try { if (file.size > 1.5e7) throw new Error('הקובץ גדול מדי.'); const v = rows(await file.arrayBuffer()), r = await call('uploadXp', me.k, v); up.on = false; await load(); const n = Object.keys(D.cadets).length; toast(`נקלטו ${r.cadets} צוערים. השמות מופיעים ליד ${n} משימות.`); }
+  catch (e) { toast(e.name === 'AbortError' || e instanceof TypeError ? 'ההעלאה לא הושלמה. בדקו שיש קליטה ונסו שוב.' : e.message); } finally { up.on = false; redraw(); }
+}
+
 /* ---------- the battalion ---------- */
 function tags(){ const t = $('#tags'), r = X.race(D, week); t.textContent = ''; r.sc.forEach((s, i) => { const b = el(`<button class="tg${i === mine() ? ' me' : ''}" aria-label="${esc(co(s.c))}, ${r.none ? '' : 'מקום ' + X.place(r.sc, i) + ', '}${X.pct(s)} אחוז"><i></i><span>${esc(s.c)}׳</span><strong>${X.pct(s)}%</strong></button>`); b.onclick = () => say(i); t.append(b); }); }
 function lay(){ if (mode !== 'bn' || !P) return; $('#tags').classList.toggle('off', P.t < 1.4); const w = $('#pyr').clientWidth, b = $$('.tg'); let y = -99; if (b.length !== P.tiers.length) return; (P.sw.length ? b.map((_, i) => i) : P.order).forEach(i => { const p = P.edge(i); if (!P.sw.length) p[1] = y = Math.max(p[1], y + 30); const x = wide() ? Math.min(w - b[i].offsetWidth - 20, w / 2 + P.s.z * 5.6) : w - b[i].offsetWidth - 8; b[i].style.transform = `translate(${x.toFixed(1)}px,${(p[1] - 22).toFixed(1)}px)`; b[i].firstChild.style.width = Math.max(0, x - p[0] - 6).toFixed(1) + 'px'; }); }
@@ -85,7 +94,7 @@ function go(d){ const W = D.weeks; week = Math.max(W[0].num, Math.min(W[W.length
 /* ---------- loading and entering ---------- */
 async function load(){
   const asked = Date.now(), d = await call('getData', me.k), now = D ? X.current(D) : null, follow = D == null || week === now; if (!d || !Array.isArray(d.tasks) || !d.weeks.length) throw Object.assign(new Error('לא התקבלו נתונים'), { server: true });
-  D = X.overlay({ save: d.save === true, today: d.today, weeks: d.weeks, teams: d.teams, tasks: d.tasks }, pend, team(), asked); put('pend', pend); put('data', D); fresh = Date.now(); if (follow) week = X.current(D); flush();
+  D = X.overlay({ save: d.save === true, today: d.today, weeks: d.weeks, teams: d.teams, tasks: d.tasks, cadets: d.cadets || {}, xp: d.xp || null }, pend, team(), asked); put('pend', pend); put('data', D); fresh = Date.now(); if (follow) week = X.current(D); flush();
 }
 async function refresh(){ if (!me || !D || refresh.on || document.hidden) return; refresh.on = 1; try { await load(); redraw(); } catch (e) { if (e.server && /לא תקין/.test(e.message)) leave(); } finally { refresh.on = 0; } }
 function name(){ const n = $('#hi .n'); n.textContent = ''; [...me.name].forEach((c, i) => { const s = document.createElement('span'); s.style.setProperty('--i', i); s.textContent = c === ' ' ? '\u00a0' : c; n.append(s); }); n.style.fontSize = Math.min(88, (Math.min(VW(), 700) - 40) / Math.max(4, me.name.length) / .56) + 'px'; const t = team() ? 'צוות ' + team() : me.company ? co(me.company) : 'הגדוד'; $('#hi .t1').textContent = t; $('#who').textContent = t; $$('.sw').forEach(b => b.textContent = me.name + (team() && me.company ? ' · ' + co(me.company) : '')); $('#go').hidden = !team(); }
@@ -107,13 +116,14 @@ async function login(back){
 function paste(bad){ const o = ask('חסר קישור', bad ? 'זה לא קישור של האפליקציה. העתיקו את הקישור המלא שקיבלתם.' : 'הדביקו כאן את הקישור המלא שקיבלתם.'), f = el('<form><input dir="ltr" autocomplete="off" aria-label="קישור האפליקציה"><button class="pick main">כניסה</button></form>'); f.onsubmit = e => { e.preventDefault(); const k = f.firstChild.value.trim().split('#').pop(); if (!KEY.test(k)) return paste(true); location.hash = k; }; o.append(f); }
 
 /* ---------- controls ---------- */
+$('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; up(f); };
 $('#go').onclick = () => mode === 'team' ? bn() : mineView(); $$('.pv').forEach(b => b.onclick = () => go(-1)); $$('.nx').forEach(b => b.onclick = () => go(1)); $$('.sw').forEach(b => b.onclick = () => login(true));
 addEventListener('resize', () => { H.style.setProperty('--stage', stageH() + 'px'); if (mode === 'team') Oak.floor(stageH()); else if (P){ P.size($('#pyr').clientWidth, VH()); P.fit(box(), true); } });
 addEventListener('hashchange', () => { if (KEY.test(location.hash.slice(1)) && location.hash.slice(1) !== key) location.reload(); }); addEventListener('online', () => { flush(); refresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - fresh > 45000) refresh(); }); setInterval(() => { if (Date.now() - fresh > 110000) refresh(); }, 30000);
 const py = $('#pyr'); let d = null; py.addEventListener('pointerdown', e => { if (!P) return; d = { x: e.clientX, l: e.clientX, t: performance.now(), v: 0, m: 0 }; P.hold = true; P.vy = 0; try { py.setPointerCapture(e.pointerId); } catch (_) {} });
 py.addEventListener('pointermove', e => { if (!d || (!d.m && Math.abs(e.clientX - d.x) < 6)) return; d.m = 1; const n = performance.now(), dx = e.clientX - d.l; P.g.yaw -= dx * .0088; d.v = d.v * .6 + dx / Math.max(.008, (n - d.t) / 1000) * .4; d.l = e.clientX; d.t = n; });
-const up = e => { if (!d) return; const q = d; d = null; P.hold = false; if (q.m){ P.vy = performance.now() - q.t < 70 ? Math.max(-6, Math.min(6, -q.v * .0088)) : 0; return; } if (e.type !== 'pointerup') return; const r = py.getBoundingClientRect(), i = P.hit(e.clientX - r.left, e.clientY - r.top); if (i != null) say(i); }; py.addEventListener('pointerup', up); py.addEventListener('pointercancel', up);
+const drop = e => { if (!d) return; const q = d; d = null; P.hold = false; if (q.m){ P.vy = performance.now() - q.t < 70 ? Math.max(-6, Math.min(6, -q.v * .0088)) : 0; return; } if (e.type !== 'pointerup') return; const r = py.getBoundingClientRect(), i = P.hit(e.clientX - r.left, e.clientY - r.top); if (i != null) say(i); }; py.addEventListener('pointerup', drop); py.addEventListener('pointercancel', drop);
 
 /* an iPhone home screen app has its own storage, so it must open with the full link: without a manifest Safari saves the address as it is */
 if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !window.chrome)){ const m = $('link[rel=manifest]'); if (m) m.remove(); }
